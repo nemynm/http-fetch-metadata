@@ -1,0 +1,2 @@
+# Whitespace and line endings are part of each fuzz input.
+fuzz/seeds/** -text -whitespace

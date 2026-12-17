@@ -1,0 +1,13 @@
+[package]
+name = "http-fetch-metadata"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+authors = ["nemynm"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/nemynm/http-fetch-metadata"
+description = "Parse Fetch Metadata request headers from bytes without allocations or dependencies."
+keywords = ["http", "fetch-metadata", "headers", "parser", "no-std"]
+categories = ["no-std::no-alloc", "parser-implementations", "web-programming"]
+documentation = "https://docs.rs/http-fetch-metadata"
+include = ["src/**", "tests/**/*.rs", "README.md", "LICENSE*"]

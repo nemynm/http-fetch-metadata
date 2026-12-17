@@ -1,0 +1,15 @@
+[package]
+name = "http-fetch-metadata-bench"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+http-fetch-metadata = { path = ".." }
+
+[[bench]]
+name = "parse"
+path = "parse.rs"
+harness = false
+
+[workspace]

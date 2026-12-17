@@ -1,0 +1,21 @@
+[package]
+name = "http-fetch-metadata-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+http-fetch-metadata = { path = ".." }
+libfuzzer-sys = "0.4"
+sfv = "0.17"
+
+[[bin]]
+name = "metadata"
+path = "fuzz_targets/metadata.rs"
+doc = false
+bench = false
+
+[workspace]

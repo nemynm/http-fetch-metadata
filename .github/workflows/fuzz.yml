@@ -1,0 +1,85 @@
+name: fuzz
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  FUZZ_SECONDS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1800' || '60' }}
+
+jobs:
+  metadata:
+    name: Fuzz metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-07-30
+          components: llvm-tools-preview
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fuzz -> target
+          cache-on-failure: false
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
+
+      # Only extended runs share discoveries. PRs start from the checked-in seeds.
+      - name: Restore and save the generated corpus
+        if: env.FUZZ_SECONDS == '1800'
+        uses: actions/cache@v6
+        with:
+          path: fuzz/corpus/metadata
+          key: metadata-corpus-v2-default-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: metadata-corpus-v2-default-
+
+      - name: Compare systematic seed edits against sfv
+        run: cargo test --release --locked --manifest-path fuzz/Cargo.toml --bin metadata
+
+      - name: Replay regression seeds
+        run: cargo fuzz run metadata fuzz/seeds/*
+
+      - name: Fuzz with AddressSanitizer
+        run: |
+          mkdir -p fuzz/corpus/metadata
+          cargo fuzz run metadata fuzz/corpus/metadata fuzz/seeds -- \
+            -max_total_time="$FUZZ_SECONDS" -max_len=4096 -print_final_stats=1
+
+      - name: Report library coverage of the seed set
+        if: env.FUZZ_SECONDS == '1800'
+        shell: bash
+        run: |
+          host="$(rustc -vV | sed -n 's/^host: //p')"
+          llvm="$(rustc --print sysroot)/lib/rustlib/$host/bin"
+          cargo fuzz coverage metadata fuzz/seeds --target-dir target/fuzz-coverage
+          "$llvm/llvm-cov" report "target/fuzz-coverage/$host/release/metadata" \
+            -instr-profile=fuzz/coverage/metadata/coverage.profdata "$PWD"/src/*.rs \
+            | tee target/seed-coverage.txt
+          {
+            echo '### Fuzz seed coverage'
+            echo '~~~'
+            cat target/seed-coverage.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: metadata-failures-${{ github.run_id }}-${{ github.run_attempt }}
+          path: fuzz/artifacts/metadata/
+          if-no-files-found: ignore
+          retention-days: 14
